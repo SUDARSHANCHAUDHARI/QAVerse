@@ -27,7 +27,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const b = body as Partial<CreateIncidentBody>
-  if (!b.title || !b.deviceIds || !b.platform || !b.severity) {
+  if (!b.title || !Array.isArray(b.deviceIds) || !Array.isArray(b.platform) || !b.severity) {
     return NextResponse.json({ error: 'Missing required fields: title, deviceIds, platform, severity' }, { status: 400 })
   }
 

@@ -50,8 +50,14 @@ Return a JSON object with these exact keys:
     const raw = await chat(SYSTEM_PROMPT, userMessage)
     result = JSON.parse(raw) as ReplayResult
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    return NextResponse.json({ error: `AI analysis failed: ${message}` }, { status: 500 })
+    // Provider errors stay server-side; the client gets a generic message.
+    console.error('AI replay failed', err)
+    return NextResponse.json({ error: 'AI analysis failed' }, { status: 500 })
+  }
+
+  // The incident page maps these fields; bad model output must not be stored.
+  if (typeof result?.rootCause !== 'string' || !Array.isArray(result.timeline) || !Array.isArray(result.affectedPlatforms) || typeof result.aiReplay !== 'string') {
+    return NextResponse.json({ error: 'AI analysis returned an unexpected shape' }, { status: 502 })
   }
 
   // Persist the replay back to the incident

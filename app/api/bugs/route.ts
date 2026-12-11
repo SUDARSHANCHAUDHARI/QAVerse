@@ -71,8 +71,13 @@ Return JSON with these exact keys:
     const raw = await chat(SYSTEM_PROMPT, userMessage)
     aiData = JSON.parse(raw) as AIBugReport
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    return NextResponse.json({ error: `AI generation failed: ${message}` }, { status: 500 })
+    // Provider errors stay server-side; the client gets a generic message.
+    console.error('AI bug generation failed', err)
+    return NextResponse.json({ error: 'AI generation failed' }, { status: 500 })
+  }
+
+  if (typeof aiData?.title !== 'string' || !Array.isArray(aiData.stepsToReproduce)) {
+    return NextResponse.json({ error: 'AI generation returned an unexpected shape' }, { status: 502 })
   }
 
   const report: BugReport = {
