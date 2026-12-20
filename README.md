@@ -1,5 +1,7 @@
 # QAVerse
 
+**Project page:** https://qaverse-qa.sudarshantechlabs.com
+
 [![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)](package.json)
 [![Next.js](https://img.shields.io/badge/Next.js-15.3.2-black.svg)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev/)
