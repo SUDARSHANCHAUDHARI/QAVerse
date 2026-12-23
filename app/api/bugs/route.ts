@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { bugReports, incidents, nextBugId } from '@/lib/store'
-import { chat } from '@/lib/ai'
+import { chat, describeAIError, MISSING_KEY_ERROR, readCredentials } from '@/lib/ai'
 import type { BugReport, Platform, Severity } from '@/lib/types'
 
 export async function GET(): Promise<NextResponse> {
@@ -45,6 +45,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Incident not found' }, { status: 404 })
   }
 
+  const credentials = readCredentials(request)
+  if (!credentials) {
+    return NextResponse.json({ error: MISSING_KEY_ERROR }, { status: 400 })
+  }
+
   const userMessage = `
 Generate a bug report for this incident.
 
@@ -68,12 +73,11 @@ Return JSON with these exact keys:
 
   let aiData: AIBugReport
   try {
-    const raw = await chat(SYSTEM_PROMPT, userMessage)
+    const raw = await chat(credentials, SYSTEM_PROMPT, userMessage)
     aiData = JSON.parse(raw) as AIBugReport
   } catch (err) {
-    // Provider errors stay server-side; the client gets a generic message.
-    console.error('AI bug generation failed', err)
-    return NextResponse.json({ error: 'AI generation failed' }, { status: 500 })
+    const { error, status } = describeAIError(err, { error: 'AI generation failed', status: 500 })
+    return NextResponse.json({ error }, { status })
   }
 
   if (typeof aiData?.title !== 'string' || !Array.isArray(aiData.stepsToReproduce)) {

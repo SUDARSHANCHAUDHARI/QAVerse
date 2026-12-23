@@ -1,18 +1,56 @@
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 
-type Provider = 'claude' | 'openai'
+export type AIProvider = 'claude' | 'openai'
 
-function getProvider(): Provider {
-  const val = process.env.AI_PROVIDER ?? 'claude'
-  return val === 'openai' ? 'openai' : 'claude'
+export interface AICredentials {
+  provider: AIProvider
+  apiKey: string
 }
 
-export async function chat(systemPrompt: string, userMessage: string): Promise<string> {
-  const provider = getProvider()
+export const MISSING_KEY_ERROR = 'Add your own Anthropic or OpenAI API key first'
 
+// Each caller supplies their own key. There is no server-side fallback key.
+export function readCredentials(request: Request): AICredentials | null {
+  const apiKey = request.headers.get('x-ai-key')?.trim()
+  const provider = request.headers.get('x-ai-provider')
+  if (!apiKey || (provider !== 'claude' && provider !== 'openai')) return null
+  return { provider, apiKey }
+}
+
+// Logs only the error name and status, because provider messages can echo part of the key.
+export function describeAIError(
+  err: unknown,
+  fallback: { error: string; status: number }
+): { error: string; status: number } {
+  const status =
+    err instanceof Anthropic.APIError || err instanceof OpenAI.APIError ? err.status : undefined
+  console.error('AI call failed', err instanceof Error ? err.name : 'unknown', status ?? '')
+  if (status === 401 || status === 403) {
+    return { error: 'The AI provider rejected your API key', status: 400 }
+  }
+  if (status === 429) {
+    return { error: 'Your AI provider rate limit or quota was reached', status: 429 }
+  }
+  return fallback
+}
+
+// Explicit nulls stop the SDKs from adding credentials from the server's environment.
+function openAIClient(apiKey: string): OpenAI {
+  return new OpenAI({ apiKey, organization: null, project: null })
+}
+
+function anthropicClient(apiKey: string): Anthropic {
+  return new Anthropic({ apiKey, authToken: null })
+}
+
+export async function chat(
+  { provider, apiKey }: AICredentials,
+  systemPrompt: string,
+  userMessage: string
+): Promise<string> {
   if (provider === 'openai') {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+    const client = openAIClient(apiKey)
     const response = await client.chat.completions.create({
       model: 'gpt-4o',
       messages: [
@@ -24,8 +62,7 @@ export async function chat(systemPrompt: string, userMessage: string): Promise<s
     return response.choices[0]?.message?.content ?? ''
   }
 
-  // Default: claude
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+  const client = anthropicClient(apiKey)
   const message = await client.messages.create({
     model: 'claude-sonnet-4-6',
     max_tokens: 2048,
