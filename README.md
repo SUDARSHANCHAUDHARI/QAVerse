@@ -18,7 +18,7 @@ AI-assisted QA command center for managing devices, firmware, bugs, incidents, a
 3. [Key Technical Decisions](#key-technical-decisions)
 4. [Features](#features)
 5. [Getting Started](#getting-started)
-6. [Environment Variables](#environment-variables)
+6. [AI Keys (BYOK)](#ai-keys-byok)
 7. [Deployment](#deployment)
 8. [Verification](#verification)
 9. [Known Limits](#known-limits)
@@ -51,7 +51,7 @@ pnpm typecheck
 
 **In-memory data is intentional for the first demo.** It makes the app easy to run publicly while avoiding premature database, auth, and operational complexity.
 
-**AI providers are optional.** The app documents Anthropic/OpenAI variables, but the public demo scope does not require promoting full AI production behavior yet.
+**AI features are optional and bring-your-own-key.** Each user enters their own Anthropic or OpenAI key, and the public demo scope does not require promoting full AI production behavior yet.
 
 **Cloudflare Pages is the first deployment target.** The repo includes a `build:cloudflare` script, `.nvmrc`, and static headers for a repeatable demo deployment path.
 
@@ -62,7 +62,7 @@ pnpm typecheck
 - firmware route concepts
 - incident creation and detail pages
 - replay route concept
-- optional AI provider configuration
+- optional AI features with your own Anthropic or OpenAI key
 - Cloudflare Pages demo deployment setup
 
 ## Getting Started
@@ -78,13 +78,15 @@ Open:
 http://localhost:3000
 ```
 
-## Environment Variables
+## AI Keys (BYOK)
 
-```env
-AI_PROVIDER=claude
-ANTHROPIC_API_KEY=YOUR_ANTHROPIC_API_KEY
-OPENAI_API_KEY=YOUR_OPENAI_API_KEY
-```
+AI features use your own Anthropic or OpenAI API key. Enter it on an incident page, above the AI buttons.
+
+- The key stays in the tab's memory and is cleared on reload.
+- It passes through the app's server to your provider with each AI request, and is not stored or logged.
+- The server has no key of its own. An AI request without a key gets a `400` response.
+- API clients send the `X-AI-Provider` (`claude` or `openai`) and `X-AI-Key` headers.
+- If you host the app, serve it over HTTPS.
 
 ## Deployment
 

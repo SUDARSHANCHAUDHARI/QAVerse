@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import AiKeyInput, { useAiKey } from '@/app/AiKeyInput'
 
 interface Props {
   incidentId: string
@@ -10,6 +11,7 @@ interface Props {
 
 export default function IncidentActions({ incidentId, hasReplay }: Props) {
   const router = useRouter()
+  const { hasKey, aiHeaders } = useAiKey()
   const [replayLoading, setReplayLoading] = useState(false)
   const [bugLoading, setBugLoading] = useState(false)
   const [replayError, setReplayError] = useState<string | null>(null)
@@ -20,7 +22,7 @@ export default function IncidentActions({ incidentId, hasReplay }: Props) {
     setReplayLoading(true)
     setReplayError(null)
     try {
-      const res = await fetch(`/api/incidents/${incidentId}/replay`, { method: 'POST' })
+      const res = await fetch(`/api/incidents/${incidentId}/replay`, { method: 'POST', headers: aiHeaders })
       if (!res.ok) {
         const data = await res.json() as { error?: string }
         throw new Error(data.error ?? 'Replay failed')
@@ -40,7 +42,7 @@ export default function IncidentActions({ incidentId, hasReplay }: Props) {
     try {
       const res = await fetch('/api/bugs', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...aiHeaders },
         body: JSON.stringify({ incidentId }),
       })
       if (!res.ok) {
@@ -58,10 +60,11 @@ export default function IncidentActions({ incidentId, hasReplay }: Props) {
 
   return (
     <div className="bg-[#12121a] border border-[#2a2a3a] rounded-xl p-4 mb-8">
+      <AiKeyInput />
       <div className="flex items-center gap-3 flex-wrap">
         <button
           onClick={runReplay}
-          disabled={replayLoading}
+          disabled={replayLoading || !hasKey}
           className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
         >
           {replayLoading ? (
@@ -78,7 +81,7 @@ export default function IncidentActions({ incidentId, hasReplay }: Props) {
 
         <button
           onClick={generateBugReport}
-          disabled={bugLoading}
+          disabled={bugLoading || !hasKey}
           className="flex items-center gap-2 bg-[#1a1a26] hover:bg-[#2a2a3a] disabled:opacity-50 border border-[#2a2a3a] text-slate-300 text-sm font-medium px-4 py-2 rounded-lg transition-colors"
         >
           {bugLoading ? (

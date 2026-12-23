@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { incidents } from '@/lib/store'
-import { chat } from '@/lib/ai'
+import { chat, describeAIError, MISSING_KEY_ERROR, readCredentials } from '@/lib/ai'
 import type { Platform, TimelineEntry } from '@/lib/types'
 
 interface RouteParams {
@@ -19,11 +19,16 @@ const SYSTEM_PROMPT = `You are an expert QA engineer and software reliability en
 You reconstruct software incidents from evidence. Always be specific, technical, and actionable.
 Respond ONLY with valid JSON — no markdown fences, no prose outside JSON.`
 
-export async function POST(_request: Request, { params }: RouteParams): Promise<NextResponse> {
+export async function POST(request: Request, { params }: RouteParams): Promise<NextResponse> {
   const { id } = await params
   const incident = incidents.get(id)
   if (!incident) {
     return NextResponse.json({ error: 'Incident not found' }, { status: 404 })
+  }
+
+  const credentials = readCredentials(request)
+  if (!credentials) {
+    return NextResponse.json({ error: MISSING_KEY_ERROR }, { status: 400 })
   }
 
   const userMessage = `
@@ -47,12 +52,11 @@ Return a JSON object with these exact keys:
 
   let result: ReplayResult
   try {
-    const raw = await chat(SYSTEM_PROMPT, userMessage)
+    const raw = await chat(credentials, SYSTEM_PROMPT, userMessage)
     result = JSON.parse(raw) as ReplayResult
   } catch (err) {
-    // Provider errors stay server-side; the client gets a generic message.
-    console.error('AI replay failed', err)
-    return NextResponse.json({ error: 'AI analysis failed' }, { status: 500 })
+    const { error, status } = describeAIError(err, { error: 'AI analysis failed', status: 500 })
+    return NextResponse.json({ error }, { status })
   }
 
   // The incident page maps these fields; bad model output must not be stored.
